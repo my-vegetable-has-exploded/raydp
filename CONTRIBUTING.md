@@ -35,6 +35,9 @@ literal `*.csv` argument detects accidental glob expansion. Each launch removes
 the previous argument capture; a successful exit without starting Java must not
 reuse arguments from an earlier invocation.
 
+For troubleshooting, the launcher prints generated Spark configuration arguments
+together with user arguments.
+
 ### Build & Verification
 
 The easiest way to build is with the project's `build.sh` script, which builds both the core (Scala/Java) and the Python wheel in one step:

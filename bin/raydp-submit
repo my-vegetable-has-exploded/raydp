@@ -166,7 +166,7 @@ RAYDP_CLASS_PATH="-cp $SPARK_PREF_CP$RAYDP_HOME/jars/*:$SPARK_HOME/conf:$SPARK_H
 # so application arguments stay after the resource and explicit configs win.
 set -- "${args[@]}"
 
-echo "$@"
+echo "${added_args[@]}" "$@"
 
 if [ $1 == "--ray-conf" ]; then
   RAY_CONF=$2
