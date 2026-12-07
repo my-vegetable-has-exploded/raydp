@@ -30,6 +30,11 @@ These tests require only Python and Bash, without a JVM or Ray cluster. The main
 nightly, and release workflows run them after setting up Python and before
 installing build dependencies.
 
+Keep a matching CSV file in the launcher's temporary working directory so the
+literal `*.csv` argument detects accidental glob expansion. Each launch removes
+the previous argument capture; a successful exit without starting Java must not
+reuse arguments from an earlier invocation.
+
 ### Build & Verification
 
 The easiest way to build is with the project's `build.sh` script, which builds both the core (Scala/Java) and the Python wheel in one step:

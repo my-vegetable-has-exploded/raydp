@@ -36,6 +36,7 @@ class RayDPSubmitTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.capture = self.root / 'argv'
+        (self.root / 'foo.csv').touch()
         self.write_executable('python3', '''#!/bin/sh
 case "$2" in
   *"from raydp import versions"*)
@@ -59,6 +60,7 @@ printf '%s\\0' "$@" > "$CAPTURE_ARGV"
         path.chmod(0o755)
 
     def launch(self, args):
+        self.capture.unlink(missing_ok=True)
         result = subprocess.run(['bash', str(SCRIPT)] + args, env=self.env,
                                 cwd=self.root, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
