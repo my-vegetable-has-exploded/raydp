@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Assertions.{assertEquals, assertFalse, assertSame, 
 import org.junit.jupiter.api.Test
 
 import org.apache.spark.executor.RayDPExecutor
+import org.apache.spark.rpc.RpcAddress
 
 /**
  * Tests for the actor-slot bookkeeping in [[ApplicationInfo]].
@@ -310,5 +311,93 @@ class ApplicationInfoTest {
     assertEquals(Some("1"), app.addPendingRestartedExecutor(initialId))
     assertEquals(1, app.executors("1").cores)
     assertEquals(1024, app.executors("1").memoryPerExecutorMB)
+  }
+
+  @Test
+  def restartBeforeDisconnectToleratesLateDisconnectThenKill(): Unit = {
+    val app = newApp()
+    val oldId = app.getNextExecutorId().toString
+    val oldAddress = RpcAddress("10.0.0.8", 31000)
+    register(app, oldId, oldId)
+    assertTrue(app.registerExecutor(oldId))
+    app.markExecutorStarted(oldId, oldAddress)
+    val owner = app.actorSlots(oldId).handle
+
+    assertEquals(Some("1"), app.addPendingRestartedExecutor(oldId))
+
+    assertEquals(Set("1"), app.executors.keySet.toSet)
+    assertTrue(app.addressToExecutorId.isEmpty)
+    assertEquals(Some("1"), app.actorSlots(oldId).currentExecutorId)
+    assertEquals(Some(oldId), app.actorSlots(oldId).previousExecutorId)
+    assertEquals(Map(oldId -> oldId, "1" -> oldId), app.executorIdToActorId.toMap)
+    assertSame(owner, app.getExecutorHandler("1").get)
+
+    // Retirement already removed the old address; its late disconnect cannot touch the new id.
+    assertFalse(app.kill(oldAddress, shutdownActor = false))
+    assertEquals(Some(oldId), app.actorSlots(oldId).previousExecutorId)
+    assertTrue(app.kill(oldId, shutdownActor = true))
+
+    assertEquals(Set("1"), app.executors.keySet.toSet)
+    assertEquals(Map("1" -> oldId), app.executorIdToActorId.toMap)
+    assertTrue(app.addressToExecutorId.isEmpty)
+    assertEquals(None, app.actorSlots(oldId).previousExecutorId)
+    assertSame(owner, app.actorSlots(oldId).handle)
+    assertEquals(1, app.actorSlots.size)
+    assertEquals(0, app.numActorsToAdd)
+    assertTrue(app.exitedActors.isEmpty)
+  }
+
+  @Test
+  def restartBeforeDisconnectToleratesLateKillThenDisconnect(): Unit = {
+    val app = newApp()
+    val oldId = app.getNextExecutorId().toString
+    val oldAddress = RpcAddress("10.0.0.8", 31000)
+    register(app, oldId, oldId)
+    assertTrue(app.registerExecutor(oldId))
+    app.markExecutorStarted(oldId, oldAddress)
+    val owner = app.actorSlots(oldId).handle
+
+    assertEquals(Some("1"), app.addPendingRestartedExecutor(oldId))
+    assertTrue(app.kill(oldId, shutdownActor = true))
+    assertFalse(app.kill(oldAddress, shutdownActor = false))
+
+    assertEquals(Set("1"), app.executors.keySet.toSet)
+    assertEquals(Map("1" -> oldId), app.executorIdToActorId.toMap)
+    assertTrue(app.addressToExecutorId.isEmpty)
+    assertEquals(Some("1"), app.actorSlots(oldId).currentExecutorId)
+    assertEquals(None, app.actorSlots(oldId).previousExecutorId)
+    assertSame(owner, app.actorSlots(oldId).handle)
+    assertEquals(1, app.actorSlots.size)
+    assertEquals(0, app.numActorsToAdd)
+    assertTrue(app.exitedActors.isEmpty)
+  }
+
+  @Test
+  def repeatedRestartsBeforeRegistrationRetirePendingGenerations(): Unit = {
+    val app = newApp()
+    val oldId = app.getNextExecutorId().toString
+    register(app, oldId, oldId)
+    assertTrue(app.registerExecutor(oldId))
+    val owner = app.actorSlots(oldId).handle
+    assertTrue(app.kill(oldId, shutdownActor = false))
+
+    assertEquals(Some("1"), app.addPendingRestartedExecutor(oldId))
+    assertFalse(app.executors("1").registered)
+    assertEquals(None, app.executors("1").address)
+    // Generation 1 crashes before registration or ExecutorStarted, so it has no address to clean.
+    assertEquals(Some("2"), app.addPendingRestartedExecutor(oldId))
+
+    assertEquals(Set("2"), app.executors.keySet.toSet)
+    assertEquals(Map("2" -> oldId), app.getRestartedExecutors)
+    assertEquals(Map("1" -> oldId, "2" -> oldId), app.executorIdToActorId.toMap)
+    assertEquals(Some("2"), app.actorSlots(oldId).currentExecutorId)
+    assertEquals(Some("1"), app.actorSlots(oldId).previousExecutorId)
+    assertTrue(app.addressToExecutorId.isEmpty)
+    assertSame(owner, app.getExecutorHandler("2").get)
+    assertEquals(1, app.actorSlots.size)
+    assertEquals(0, app.numActorsToAdd)
+    assertTrue(app.exitedActors.isEmpty)
+    assertFalse(app.registerExecutor("1"))
+    assertTrue(app.registerExecutor("2"))
   }
 }
