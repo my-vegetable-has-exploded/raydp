@@ -18,6 +18,18 @@ Regardless of your IDE (IntelliJ, VS Code, Eclipse), your project structure must
 2.  **Java SDK:** Set the project SDK to **Java 8** or **Java 17** (17 recommended to match CI).
 3.  **Python Sources:** The `python/` directory in the root must be marked as a source root so your IDE can resolve the `raydp` package.
 
+### Submit Launcher Regression Tests
+
+Run the shell launcher tests from the repository root:
+
+```bash
+python3 -m unittest discover -s tests -p test_raydp_submit.py -v
+```
+
+These tests require only Python and Bash, without a JVM or Ray cluster. The main,
+nightly, and release workflows run them after setting up Python and before
+installing build dependencies.
+
 ### Build & Verification
 
 The easiest way to build is with the project's `build.sh` script, which builds both the core (Scala/Java) and the Python wheel in one step:
