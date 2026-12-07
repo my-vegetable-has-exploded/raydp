@@ -107,6 +107,9 @@ private[spark] class ApplicationInfo(
   def addPendingRestartedExecutor(actorId: String): Option[String] = {
     actorSlots.get(actorId) match {
       case Some(slot) =>
+        // Ray restarted the actor; retire the old Spark generation before assigning a new ID.
+        // Keep its tombstone for late kills without stopping the recovered actor.
+        slot.currentExecutorId.foreach(kill(_, shutdownActor = false))
         val executorId = getNextExecutorId().toString
         val cores = desc.coresPerExecutor.getOrElse(
           SparkOnRayConfigs.DEFAULT_SPARK_CORES_PER_EXECUTOR)
