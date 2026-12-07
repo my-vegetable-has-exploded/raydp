@@ -33,7 +33,6 @@ import io.ray.api.placementgroup.PlacementGroup
 import io.ray.runtime.config.RayConfig
 
 import org.apache.spark.{RayDPException, SecurityManager, SparkConf}
-import org.apache.spark.executor.RayDPExecutor
 import org.apache.spark.internal.Logging
 import org.apache.spark.raydp.{RayExecutorUtils, SparkOnRayConfigs}
 import org.apache.spark.rpc._
