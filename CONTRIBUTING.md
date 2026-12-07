@@ -37,6 +37,8 @@ reuse arguments from an earlier invocation.
 
 For troubleshooting, the launcher prints generated Spark configuration arguments
 together with user arguments.
+An application path containing spaces must remain a single argument in launcher
+option comparisons and must not produce shell condition errors.
 
 ### Build & Verification
 
